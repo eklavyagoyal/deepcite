@@ -1,0 +1,26 @@
+[
+  {
+    "name": "direct_factual_lookup",
+    "question": "What is the main retrieval lesson?",
+    "retrievals": [
+      {
+        "source_type": "markdown",
+        "title": "Experiment Notes",
+        "content": "The central lesson is that retrieval quality determines grounded answer quality more than prompt wording.",
+        "snippet": "The central lesson is that retrieval quality determines grounded answer quality more than prompt wording.",
+        "heading_path": ["Lessons"],
+        "page_number": null
+      }
+    ],
+    "expected_keywords": ["retrieval quality", "grounded answer quality"],
+    "expect_insufficient_evidence": false
+  },
+  {
+    "name": "insufficient_evidence",
+    "question": "What exact benchmark score did the author report?",
+    "retrievals": [],
+    "expected_keywords": ["Insufficient evidence"],
+    "expect_insufficient_evidence": true
+  }
+]
+

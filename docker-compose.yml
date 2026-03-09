@@ -1,0 +1,68 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: research-copilot-db
+    environment:
+      POSTGRES_DB: research_copilot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d research_copilot"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build:
+      context: ./backend
+    container_name: research-copilot-backend
+    environment:
+      APP_ENV: production
+      APP_NAME: Research Copilot
+      BACKEND_CORS_ORIGINS: http://localhost:3000
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/research_copilot
+      DATA_DIR: /app/data
+      DEFAULT_RETRIEVAL_TOP_K: 8
+      DEFAULT_CONTEXT_WINDOW: 1
+      EMBEDDING_PROVIDER: openai_compatible
+      EMBEDDING_MODEL: text-embedding-3-small
+      EMBEDDING_API_BASE: https://api.openai.com/v1
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_DIMENSION: 1536
+      LLM_PROVIDER: openai_compatible
+      LLM_MODEL: gpt-4.1-mini
+      LLM_API_BASE: https://api.openai.com/v1
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: research-copilot-frontend
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_API_BASE_URL: http://localhost:8000
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+

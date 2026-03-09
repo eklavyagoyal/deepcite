@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "research-copilot-backend"
+version = "0.1.0"
+description = "FastAPI backend for Research Copilot"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "alembic",
+  "beautifulsoup4",
+  "fastapi",
+  "httpx",
+  "markdown-it-py",
+  "pgvector",
+  "psycopg[binary]",
+  "pydantic-settings",
+  "pymupdf",
+  "python-multipart",
+  "readability-lxml",
+  "sqlalchemy",
+  "uvicorn",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest",
+  "pytest-asyncio",
+  "pytest-cov",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
