@@ -1,6 +1,6 @@
-# Research Copilot
+# DeepCite
 
-Research Copilot is a full-stack AI application that ingests PDFs, web pages, and Markdown notes, then answers questions with grounded citations and inspectable evidence snippets.
+DeepCite is a full-stack AI application that ingests PDFs, web pages, and Markdown notes, then answers questions with grounded citations and inspectable evidence snippets.
 
 ## Stack
 

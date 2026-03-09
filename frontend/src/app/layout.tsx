@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Research Copilot",
+  title: "DeepCite",
   description: "Ingest PDFs, web pages, and Markdown notes, then ask grounded questions with citations.",
 };
 

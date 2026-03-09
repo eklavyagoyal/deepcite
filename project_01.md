@@ -1,4 +1,4 @@
-# Project 01: Research Copilot With Grounded Citations
+# Project 01: DeepCite
 
 ## 1. Product Brief
 

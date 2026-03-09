@@ -22,7 +22,7 @@ services:
     container_name: research-copilot-backend
     environment:
       APP_ENV: production
-      APP_NAME: Research Copilot
+      APP_NAME: DeepCite
       BACKEND_CORS_ORIGINS: http://localhost:3000
       DATABASE_URL: postgresql+psycopg://postgres:postgres@db:5432/research_copilot
       DATA_DIR: /app/data

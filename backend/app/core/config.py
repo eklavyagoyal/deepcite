@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file="../.env", env_file_encoding="utf-8", extra="ignore")
 
     app_env: str = Field(default="development", alias="APP_ENV")
-    app_name: str = Field(default="Research Copilot", alias="APP_NAME")
+    app_name: str = Field(default="DeepCite", alias="APP_NAME")
     backend_cors_origins: str = Field(default="http://localhost:3000", alias="BACKEND_CORS_ORIGINS")
 
     database_url: str = Field(

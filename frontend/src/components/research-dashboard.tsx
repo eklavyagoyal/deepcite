@@ -184,7 +184,7 @@ export function ResearchDashboard() {
       <header className="space-y-3">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-sky-600">Project 01</p>
         <div className="space-y-2">
-          <h1 className="text-4xl font-semibold tracking-tight text-slate-950">Research Copilot With Grounded Citations</h1>
+          <h1 className="text-4xl font-semibold tracking-tight text-slate-950">DeepCite</h1>
           <p className="max-w-3xl text-base leading-7 text-slate-600">
             Ingest PDFs, web pages, and Markdown notes. Ask questions across the library and inspect the evidence behind every supported answer.
           </p>

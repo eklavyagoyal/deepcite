@@ -1,2 +1,2 @@
-"""Research Copilot backend package."""
+"""DeepCite backend package."""
 
