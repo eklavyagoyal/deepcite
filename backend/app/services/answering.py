@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 import unicodedata
 from typing import Any
@@ -10,6 +11,45 @@ from pydantic import BaseModel, Field
 from app.core.config import get_settings
 from app.schemas.research import AnswerClaim, RetrievalResult
 from app.utils.text import formula_density, is_summary_query, tokenize
+
+logger = logging.getLogger(__name__)
+
+_SYSTEM_PROMPT = """\
+You are DeepCite, a grounded research assistant.
+You will receive a question and a set of numbered evidence passages retrieved from the user's document library.
+
+## Rules
+1. **Synthesize** — write a coherent, well-structured answer in your own words. Do NOT copy-paste sentences verbatim from the evidence.
+2. **Ground every claim** — every factual statement you make must be traceable to one or more evidence passages. Reference them by their chunk_id.
+3. **Admit gaps** — if the evidence is insufficient or contradictory, say so honestly.
+4. **Stay on topic** — do not add information beyond what the evidence supports.
+5. **Match the question language** — if the question is in German, answer in German; if English, answer in English, etc.
+
+## Required JSON output
+Return ONLY a JSON object (no markdown fences, no commentary) with exactly these keys:
+```
+{
+  "answer_text": "Your synthesized answer here.",
+  "support_level": "strong | partial | insufficient",
+  "insufficient_evidence": false,
+  "conflict_detected": false,
+  "claims": [
+    {
+      "claim_text": "One factual claim from your answer.",
+      "citation_chunk_ids": ["<chunk_id_1>", "<chunk_id_2>"]
+    }
+  ]
+}
+```
+- `support_level`: "strong" if ≥3 evidence passages clearly support the answer, "partial" if fewer, "insufficient" if none.
+- `claims`: break your answer into individual factual statements, each citing the supporting chunk_ids.
+"""
+
+_RETRY_SYSTEM_PROMPT = """\
+You are a research assistant. Answer the question using ONLY the provided evidence.
+Write a clear, synthesized answer — do NOT just repeat the evidence.
+Return valid JSON with keys: answer_text (string), support_level (string: strong/partial/insufficient), insufficient_evidence (bool), conflict_detected (bool), claims (array of objects with claim_text and citation_chunk_ids).
+"""
 
 
 class StructuredAnswer(BaseModel):
@@ -42,13 +82,14 @@ class AnsweringService:
         if self.settings.llm_api_key:
             try:
                 return self._generate_via_api(question, retrievals)
-            except Exception:  # noqa: BLE001
+            except Exception as exc:
+                logger.warning("LLM API call failed, using fallback: %s", exc)
                 return self._fallback_answer(question, retrievals)
 
         return self._fallback_answer(question, retrievals)
 
-    def _generate_via_api(self, question: str, retrievals: list[RetrievalResult]) -> StructuredAnswer:
-        evidence = [
+    def _build_evidence_list(self, retrievals: list[RetrievalResult]) -> list[dict[str, Any]]:
+        return [
             {
                 "chunk_id": str(item.chunk_id),
                 "source_title": item.title,
@@ -59,33 +100,37 @@ class AnsweringService:
             }
             for item in retrievals
         ]
-        system_prompt = (
-            "You are a grounded research assistant. Answer only from the provided evidence. "
-            "If the evidence is weak or incomplete, say so. Return strict JSON with keys: "
-            "answer_text, support_level, insufficient_evidence, conflict_detected, claims. "
-            "Each claim must include claim_text and citation_chunk_ids."
-        )
+
+    def _call_llm(self, system_prompt: str, user_content: str, temperature: float = 0.3) -> dict[str, Any]:
         payload = {
             "model": self.settings.llm_model,
+            "temperature": temperature,
             "response_format": {"type": "json_object"},
             "messages": [
                 {"role": "system", "content": system_prompt},
-                {
-                    "role": "user",
-                    "content": json.dumps({"question": question, "evidence": evidence}),
-                },
+                {"role": "user", "content": user_content},
             ],
         }
         headers = {
             "Authorization": f"Bearer {self.settings.llm_api_key}",
             "Content-Type": "application/json",
         }
-        with httpx.Client(timeout=60.0) as client:
-            response = client.post(f"{self.settings.llm_api_base}/chat/completions", json=payload, headers=headers)
+        with httpx.Client(timeout=120.0) as client:
+            response = client.post(
+                f"{self.settings.llm_api_base}/chat/completions",
+                json=payload,
+                headers=headers,
+            )
             response.raise_for_status()
-            body = response.json()
+            return response.json()
+
+    def _parse_llm_response(self, body: dict[str, Any]) -> StructuredAnswer:
         content = body["choices"][0]["message"]["content"]
-        parsed = json.loads(content)
+        cleaned = content.strip()
+        if cleaned.startswith("```"):
+            cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
+            cleaned = re.sub(r"\s*```$", "", cleaned)
+        parsed = json.loads(cleaned)
         claims = [
             AnswerClaim(
                 claim_text=item["claim_text"],
@@ -101,6 +146,19 @@ class AnsweringService:
             claims=claims,
             usage_json=body.get("usage", {}),
         )
+
+    def _generate_via_api(self, question: str, retrievals: list[RetrievalResult]) -> StructuredAnswer:
+        evidence = self._build_evidence_list(retrievals)
+        user_content = json.dumps({"question": question, "evidence": evidence})
+
+        body = self._call_llm(_SYSTEM_PROMPT, user_content, temperature=0.3)
+        try:
+            return self._parse_llm_response(body)
+        except (json.JSONDecodeError, KeyError, ValueError) as exc:
+            logger.warning("First LLM attempt returned unparseable JSON, retrying with simpler prompt: %s", exc)
+
+        body = self._call_llm(_RETRY_SYSTEM_PROMPT, user_content, temperature=0.1)
+        return self._parse_llm_response(body)
 
     def _fallback_answer(self, question: str, retrievals: list[RetrievalResult]) -> StructuredAnswer:
         language = self._detect_language(question, retrievals)

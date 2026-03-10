@@ -15,6 +15,27 @@ services:
       timeout: 5s
       retries: 20
 
+  ollama:
+    image: ollama/ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:11434/"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  ollama-pull:
+    image: ollama/ollama
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command: "ollama pull nomic-embed-text && ollama pull mistral"
+    restart: "no"
+
   backend:
     build:
       context: ./backend
@@ -27,19 +48,21 @@ services:
       DEFAULT_RETRIEVAL_TOP_K: 8
       DEFAULT_CONTEXT_WINDOW: 1
       EMBEDDING_PROVIDER: openai_compatible
-      EMBEDDING_MODEL: text-embedding-3-small
-      EMBEDDING_API_BASE: https://api.openai.com/v1
-      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
-      EMBEDDING_DIMENSION: 1536
+      EMBEDDING_MODEL: nomic-embed-text
+      EMBEDDING_API_BASE: http://ollama:11434/v1
+      EMBEDDING_API_KEY: ollama
+      EMBEDDING_DIMENSION: 768
       LLM_PROVIDER: openai_compatible
-      LLM_MODEL: gpt-4.1-mini
-      LLM_API_BASE: https://api.openai.com/v1
-      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: mistral
+      LLM_API_BASE: http://ollama:11434/v1
+      LLM_API_KEY: ollama
     ports:
       - "8000:8000"
     depends_on:
       db:
         condition: service_healthy
+      ollama-pull:
+        condition: service_completed_successfully
     volumes:
       - ./data:/app/data
     healthcheck:
@@ -62,4 +85,4 @@ services:
 
 volumes:
   postgres_data:
-
+  ollama_data:

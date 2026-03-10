@@ -5,12 +5,15 @@ Revises:
 Create Date: 2026-03-09
 """
 
+import os
 from typing import Sequence, Union
 
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
 from pgvector.sqlalchemy import Vector
+
+_embedding_dim = int(os.environ.get("EMBEDDING_DIMENSION", "768"))
 
 
 revision: str = "0001_initial_schema"
@@ -94,7 +97,7 @@ def upgrade() -> None:
         sa.Column("display_snippet", sa.Text(), nullable=False),
         sa.Column("content_hash", sa.String(length=128), nullable=False),
         sa.Column("embedding_model", sa.String(length=200)),
-        sa.Column("embedding", Vector(dim=1536)),
+        sa.Column("embedding", Vector(dim=_embedding_dim)),
         sa.Column("metadata_json", sa.JSON(), nullable=False, server_default=sa.text("'{}'::json")),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.UniqueConstraint("document_version_id", "chunk_index", name="uq_chunk_document_version_index"),
