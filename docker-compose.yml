@@ -20,20 +20,18 @@ services:
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:
-      test: ["CMD-SHELL", "curl -sf http://localhost:11434/"]
+      test: ["CMD", "ollama", "list"]
       interval: 5s
       timeout: 3s
       retries: 30
 
   ollama-pull:
-    image: ollama/ollama
+    image: alpine:3.20
     depends_on:
       ollama:
         condition: service_healthy
-    environment:
-      OLLAMA_HOST: http://ollama:11434
     entrypoint: ["/bin/sh", "-c"]
-    command: "ollama pull nomic-embed-text && ollama pull mistral"
+    command: ["wget -qO- --post-data='{\"name\":\"nomic-embed-text\",\"stream\":false}' --header='Content-Type: application/json' http://ollama:11434/api/pull && wget -qO- --post-data='{\"name\":\"mistral\",\"stream\":false}' --header='Content-Type: application/json' http://ollama:11434/api/pull && echo Models ready"]
     restart: "no"
 
   backend:

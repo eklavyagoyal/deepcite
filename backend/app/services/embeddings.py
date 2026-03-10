@@ -1,10 +1,13 @@
 import hashlib
+import logging
 import math
 from typing import Iterable
 
 import httpx
 
 from app.core.config import get_settings
+
+logger = logging.getLogger(__name__)
 
 
 class EmbeddingService:
@@ -16,7 +19,16 @@ class EmbeddingService:
         if not text_list:
             return []
         if self.settings.embedding_api_key:
-            return self._embed_via_api(text_list)
+            try:
+                return self._embed_via_api(text_list)
+            except Exception as exc:
+                logger.error(
+                    "Embedding API call to %s failed: %s — falling back to deterministic embeddings",
+                    self.settings.embedding_api_base,
+                    exc,
+                )
+                return [self._deterministic_embedding(text) for text in text_list]
+        logger.warning("No EMBEDDING_API_KEY set — using deterministic hash embeddings")
         return [self._deterministic_embedding(text) for text in text_list]
 
     def embed_query(self, text: str) -> list[float]:
@@ -48,4 +60,3 @@ class EmbeddingService:
 
         norm = math.sqrt(sum(value * value for value in buckets)) or 1.0
         return [value / norm for value in buckets]
-
