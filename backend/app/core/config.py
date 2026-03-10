@@ -10,7 +10,10 @@ class Settings(BaseSettings):
 
     app_env: str = Field(default="development", alias="APP_ENV")
     app_name: str = Field(default="DeepCite", alias="APP_NAME")
-    backend_cors_origins: str = Field(default="http://localhost:3000", alias="BACKEND_CORS_ORIGINS")
+    backend_cors_origins: str = Field(
+        default="http://localhost:3000,http://127.0.0.1:3000,http://0.0.0.0:3000",
+        alias="BACKEND_CORS_ORIGINS",
+    )
 
     database_url: str = Field(
         default="postgresql+psycopg://postgres:postgres@localhost:5432/research_copilot",

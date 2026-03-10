@@ -13,14 +13,68 @@
       }
     ],
     "expected_keywords": ["retrieval quality", "grounded answer quality"],
-    "expect_insufficient_evidence": false
+    "expect_insufficient_evidence": false,
+    "expected_support_level": "partial"
   },
   {
     "name": "insufficient_evidence",
     "question": "What exact benchmark score did the author report?",
     "retrievals": [],
     "expected_keywords": ["Insufficient evidence"],
-    "expect_insufficient_evidence": true
+    "expect_insufficient_evidence": true,
+    "expected_support_level": "insufficient"
+  },
+  {
+    "name": "pdf_summary_with_page_evidence",
+    "question": "Summarize the evaluation findings from the PDF.",
+    "retrievals": [
+      {
+        "source_type": "pdf",
+        "title": "Fixture PDF",
+        "content": "The evaluation section reports a retrieval hit rate of 0.82 on the benchmark set.",
+        "snippet": "The evaluation section reports a retrieval hit rate of 0.82 on the benchmark set.",
+        "heading_path": [],
+        "page_number": 2
+      },
+      {
+        "source_type": "pdf",
+        "title": "Fixture PDF",
+        "content": "Duplicate snippets reduce answer quality and should be suppressed before synthesis.",
+        "snippet": "Duplicate snippets reduce answer quality and should be suppressed before synthesis.",
+        "heading_path": [],
+        "page_number": 2
+      }
+    ],
+    "expected_keywords": ["0.82", "duplicate snippets"],
+    "expect_insufficient_evidence": false,
+    "expected_support_level": "partial",
+    "expected_citation_pages": [2]
+  },
+  {
+    "name": "pdf_page_specific_lookup",
+    "question": "Which page reports the benchmark hit rate?",
+    "retrievals": [
+      {
+        "source_type": "pdf",
+        "title": "Fixture PDF",
+        "content": "Project Atlas studies retrieval quality in grounded question answering.",
+        "snippet": "Project Atlas studies retrieval quality in grounded question answering.",
+        "heading_path": [],
+        "page_number": 1
+      },
+      {
+        "source_type": "pdf",
+        "title": "Fixture PDF",
+        "content": "The evaluation section reports a retrieval hit rate of 0.82 on the benchmark set.",
+        "snippet": "The evaluation section reports a retrieval hit rate of 0.82 on the benchmark set.",
+        "heading_path": [],
+        "page_number": 2
+      }
+    ],
+    "expected_keywords": ["0.82"],
+    "expect_insufficient_evidence": false,
+    "expected_support_level": "partial",
+    "expected_citation_pages": [2]
   }
 ]
 

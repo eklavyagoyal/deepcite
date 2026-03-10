@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 
 from app.services.ingestion.models import NormalizedDocument, NormalizedSection
-from app.utils.text import snippetify
+from app.utils.text import normalize_whitespace, snippetify, stable_hash
 
 
 @dataclass
@@ -23,6 +23,11 @@ class ChunkingService:
         self.overlap_chars = overlap_chars
 
     def chunk_document(self, document: NormalizedDocument) -> list[ChunkRecord]:
+        if document.parser_name == "pdf_parser" and document.sections:
+            chunks = self._chunk_pdf_document(document.sections)
+            if chunks:
+                return chunks
+
         chunks: list[ChunkRecord] = []
         chunk_index = 0
 
@@ -48,6 +53,74 @@ class ChunkingService:
             )
             for index, text in enumerate(fallback)
         ]
+
+    def _chunk_pdf_document(self, sections: list[NormalizedSection]) -> list[ChunkRecord]:
+        chunks: list[ChunkRecord] = []
+        seen_hashes: set[str] = set()
+        current_group: list[NormalizedSection] = []
+
+        for section in sections:
+            if not section.text.strip():
+                continue
+
+            same_page = not current_group or section.page_number == current_group[-1].page_number
+            same_column = (
+                not current_group
+                or section.metadata_json.get("column_hint") == current_group[-1].metadata_json.get("column_hint")
+            )
+            group_text = self._compose_group_text(current_group + [section])
+            if same_page and same_column and len(group_text) <= self.max_chars:
+                current_group.append(section)
+                continue
+
+            self._append_pdf_group(chunks, current_group, seen_hashes)
+            current_group = [section]
+
+        self._append_pdf_group(chunks, current_group, seen_hashes)
+        return chunks
+
+    def _append_pdf_group(
+        self,
+        chunks: list[ChunkRecord],
+        group: list[NormalizedSection],
+        seen_hashes: set[str],
+    ) -> None:
+        if not group:
+            return
+
+        text = self._compose_group_text(group)
+        for piece in self._chunk_free_text(text):
+            content = normalize_whitespace(piece)
+            if not content:
+                continue
+            content_hash = stable_hash(content)
+            if content_hash in seen_hashes:
+                continue
+            seen_hashes.add(content_hash)
+            first = group[0]
+            last = group[-1]
+            chunks.append(
+                ChunkRecord(
+                    chunk_index=len(chunks),
+                    heading_path=first.heading_path,
+                    page_number=first.page_number,
+                    section_label=first.section_label,
+                    source_start_offset=first.source_start_offset,
+                    source_end_offset=last.source_end_offset,
+                    content=content,
+                    display_snippet=snippetify(content),
+                    metadata_json={
+                        **first.metadata_json,
+                        "block_span": [
+                            first.metadata_json.get("block_index"),
+                            last.metadata_json.get("block_index"),
+                        ],
+                    },
+                )
+            )
+
+    def _compose_group_text(self, group: list[NormalizedSection]) -> str:
+        return "\n\n".join(section.text.strip() for section in group if section.text.strip())
 
     def _chunk_section(self, section: NormalizedSection, start_index: int) -> list[ChunkRecord]:
         texts = self._chunk_free_text(section.text)

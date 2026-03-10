@@ -6,11 +6,11 @@ import shutil
 from uuid import UUID
 
 from fastapi import UploadFile
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.models.entities import Chunk, Document, DocumentVersion, IngestionJob, JobStatus, Source, SourceStatus, SourceType
+from app.models.entities import AnswerCitation, Chunk, Document, DocumentVersion, IngestionJob, JobStatus, Source, SourceStatus, SourceType
 from app.schemas.source import JobResponse, SourceDetail, SourceSummary
 from app.services.chunking import ChunkingService
 from app.services.embeddings import EmbeddingService
@@ -109,6 +109,31 @@ class SourceService:
         db.refresh(job)
         return source, job
 
+    def create_markdown_upload_source(self, db: Session, upload: UploadFile) -> tuple[Source, IngestionJob]:
+        uploads_dir = self.settings.data_dir / "markdown_uploads"
+        uploads_dir.mkdir(parents=True, exist_ok=True)
+
+        filename = upload.filename or "uploaded-note.md"
+        destination = uploads_dir / filename
+        with destination.open("wb") as buffer:
+            shutil.copyfileobj(upload.file, buffer)
+        checksum = stable_hash(destination.read_text(encoding="utf-8", errors="ignore"))
+
+        source = Source(
+            source_type=SourceType.markdown,
+            status=SourceStatus.pending,
+            title=Path(filename).stem,
+            canonical_location=str(destination.resolve()),
+            metadata_json={"filename": filename, "upload_type": "markdown_file"},
+            checksum=checksum,
+        )
+        job = IngestionJob(source=source, status=JobStatus.queued, progress=0)
+        db.add_all([source, job])
+        db.commit()
+        db.refresh(source)
+        db.refresh(job)
+        return source, job
+
     def process_source(self, db: Session, job_id: UUID) -> None:
         job = db.get(IngestionJob, job_id)
         if job is None:
@@ -191,6 +216,16 @@ class SourceService:
         source = db.get(Source, source_id)
         if source is None:
             raise ValueError("Source not found.")
+        chunk_ids = list(
+            db.scalars(
+                select(Chunk.id)
+                .join(DocumentVersion, Chunk.document_version_id == DocumentVersion.id)
+                .join(Document, DocumentVersion.document_id == Document.id)
+                .where(Document.source_id == source_id)
+            ).all()
+        )
+        if chunk_ids:
+            db.execute(delete(AnswerCitation).where(AnswerCitation.chunk_id.in_(chunk_ids)))
         db.delete(source)
         db.commit()
 

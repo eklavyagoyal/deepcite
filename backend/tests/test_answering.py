@@ -31,3 +31,10 @@ def test_answering_fallback_links_claims_to_chunks() -> None:
     assert len(result.claims) == 1
     assert result.claims[0].citation_chunk_ids == [retrievals[0].chunk_id]
 
+
+def test_answering_returns_german_insufficient_message_for_german_question() -> None:
+    result = AnsweringService().generate("Worum geht es in diesem Dokument?", [])
+
+    assert result.insufficient_evidence is True
+    assert "Nicht genug belastbare Evidenz" in result.answer_text
+

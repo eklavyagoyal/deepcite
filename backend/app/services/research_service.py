@@ -28,10 +28,21 @@ class ResearchService:
             len(retrievals),
             structured_answer.support_level,
         )
+        if retrievals:
+            retrieval_debug = [
+                {
+                    "page": item.page_number,
+                    "score": round(item.score, 4),
+                    "source_type": item.source_type,
+                    "snippet": item.snippet[:180],
+                }
+                for item in retrievals[: min(5, len(retrievals))]
+            ]
+            self.logger.info("Retrieval debug for '%s': %s", request.question, retrieval_debug)
 
         query = Query(
             question=request.question,
-            filters_json=request.filters.model_dump(),
+            filters_json=request.filters.model_dump(mode="json"),
             retrieval_top_k=request.top_k or len(retrievals) or 0,
             latency_ms=latency_ms,
         )
@@ -46,7 +57,7 @@ class ResearchService:
             conflict_detected=structured_answer.conflict_detected,
             model_name="fallback" if structured_answer.usage_json.get("mode") == "fallback" else None,
             usage_json=structured_answer.usage_json,
-            raw_output_json=structured_answer.model_dump(),
+            raw_output_json=structured_answer.model_dump(mode="json"),
         )
         db.add(answer)
         db.flush()

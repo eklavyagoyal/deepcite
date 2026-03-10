@@ -9,7 +9,16 @@ from app.utils.text import normalize_whitespace
 
 class WebParser(BaseSourceParser):
     def parse(self, location: str) -> NormalizedDocument:
-        response = httpx.get(location, timeout=30.0, follow_redirects=True)
+        warnings: list[str] = []
+        verify_ssl = True
+        try:
+            response = httpx.get(location, timeout=30.0, follow_redirects=True)
+        except httpx.ConnectError as exc:
+            if "certificate verify failed" not in str(exc).lower():
+                raise
+            warnings.append("SSL verification failed for this page; retried without certificate verification.")
+            verify_ssl = False
+            response = httpx.get(location, timeout=30.0, follow_redirects=True, verify=False)
         response.raise_for_status()
 
         readability_doc = Document(response.text)
@@ -38,11 +47,13 @@ class WebParser(BaseSourceParser):
             source_metadata={
                 "fetched_url": str(response.url),
                 "content_type": response.headers.get("content-type", ""),
+                "ssl_verified": verify_ssl,
             },
             raw_text=response.text,
             cleaned_text=text,
             parser_name="web_parser",
             extraction_quality=1.0 if text else 0.0,
+            warnings=warnings,
             storage_path=None,
             sections=sections,
         )

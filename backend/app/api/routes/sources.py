@@ -78,6 +78,19 @@ def ingest_markdown(
     return IngestionResponse(source_id=source.id, job_id=job.id, status=job.status.value)
 
 
+@router.post("/markdown/file", response_model=IngestionResponse)
+def ingest_markdown_file(
+    background_tasks: BackgroundTasks,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db_session),
+) -> IngestionResponse:
+    if not (file.filename or "").lower().endswith(".md"):
+        raise HTTPException(status_code=400, detail="Upload a Markdown `.md` file.")
+    source, job = source_service.create_markdown_upload_source(db, file)
+    background_tasks.add_task(_process_source_job, job.id)
+    return IngestionResponse(source_id=source.id, job_id=job.id, status=job.status.value)
+
+
 @router.delete("/{source_id}", status_code=204)
 def delete_source(source_id: UUID, db: Session = Depends(get_db_session)) -> None:
     try:
